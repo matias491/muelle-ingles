@@ -30,15 +30,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const mezclar = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const PARLANTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 
-const R = '#d7263d', A = '#0a4ea2', Y = '#ffd21f', W = '#fff', N = '#111';
+const A = '#0b3b86', Y = '#ffc917', W = '#fff';
 const r = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+// Banderas náuticas en versión azul y oro.
 const BANDERAS = {
-  W: r(0, 0, 60, 60, A) + r(12, 12, 36, 36, W) + r(22, 22, 16, 16, R), K: r(0, 0, 30, 60, Y) + r(30, 0, 30, 60, A),
-  P: r(0, 0, 60, 60, A) + r(20, 20, 20, 20, W), H: r(0, 0, 30, 60, W) + r(30, 0, 30, 60, R),
-  C: r(0, 0, 60, 60, A) + r(0, 12, 60, 36, W) + r(0, 24, 60, 12, R), U: r(0, 0, 60, 60, W) + r(0, 0, 30, 30, R) + r(30, 30, 30, 30, R),
-  S: r(0, 0, 60, 60, W) + r(20, 20, 20, 20, A), G: r(0, 0, 60, 60, Y) + r(10, 0, 10, 60, A) + r(30, 0, 10, 60, A) + r(50, 0, 10, 60, A),
-  D: r(0, 0, 60, 60, Y) + r(0, 15, 60, 30, A), B: r(0, 0, 60, 60, R), E: r(0, 0, 60, 30, A) + r(0, 30, 60, 30, R),
-  V: r(0, 0, 60, 60, W) + `<path d="M0 0 60 60M60 0 0 60" stroke="${R}" stroke-width="13"/>`,
+  W: r(0, 0, 60, 60, A) + r(12, 12, 36, 36, W) + r(22, 22, 16, 16, Y), K: r(0, 0, 30, 60, Y) + r(30, 0, 30, 60, A),
+  P: r(0, 0, 60, 60, A) + r(20, 20, 20, 20, W), H: r(0, 0, 60, 60, A) + r(0, 20, 60, 20, Y),
+  C: r(0, 0, 60, 60, A) + r(0, 12, 60, 36, W) + r(0, 24, 60, 12, Y), U: r(0, 0, 60, 60, Y) + r(0, 0, 30, 30, A) + r(30, 30, 30, 30, A),
+  S: r(0, 0, 60, 60, Y) + r(20, 20, 20, 20, A), G: r(0, 0, 60, 60, Y) + r(10, 0, 10, 60, A) + r(30, 0, 10, 60, A) + r(50, 0, 10, 60, A),
+  D: r(0, 0, 60, 60, Y) + r(0, 15, 60, 30, A), B: `${r(0, 0, 60, 60, Y)}<path d="M0 60 60 0V60z" fill="${A}"/>`, E: r(0, 0, 60, 30, A) + r(0, 30, 60, 30, Y),
+  V: r(0, 0, 60, 60, A) + `<path d="M0 0 60 60M60 0 0 60" stroke="${Y}" stroke-width="13"/>`,
 };
 const cuantas = s => FRASES.filter(f => f.sit === s && sabe(f.id)).length;
 const bandera = (s, parte = 1) => `<span class="ban"><svg viewBox="0 0 60 60" aria-hidden="true">${BANDERAS[s.bandera]}</svg><span class="velo" style="height:${Math.round((1 - parte) * 100)}%"></span></span>`;
@@ -109,7 +110,7 @@ function pHoy() {
   const texto = nuevo ? 'Escuchás a turistas, armás la respuesta y la decís en voz alta. Son unos diez minutos por día.'
     : v ? (v === 1 ? 'Tenés 1 frase para repasar' : `Tenés ${v} frases para repasar`) + ' y algunas nuevas.' : 'Estás al día con el repaso. Hay frases nuevas y una charla.';
   const instalada = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  return `<section class="diaria" aria-label="Frase del día"><p class="rot">Frase del día</p><p class="fr" lang="en">${esc(fd[0])}</p><p class="tr">${esc(fd[1])}</p><div class="cl"><span>${esc(fd[2])}</span><button class="parl" data-decir="${esc(fd[0])}" data-tur="" aria-label="Escuchar la frase del día">${PARLANTE}</button></div></section>
+  return `<section class="diaria" aria-label="Frase del día"><p class="rot">Frase del día</p><p class="fr" lang="en">${esc(fd[0])}</p><div class="pd"><div><p class="tr">${esc(fd[1])}</p><p class="cl">${esc(fd[2])}</p></div><button class="parl" data-decir="${esc(fd[0])}" data-tur="" aria-label="Escuchar la frase del día">${PARLANTE}</button></div></section>
   <h1>${titulo}</h1><p class="suave" style="margin-top:8px">${texto}</p>
   <div class="soga">${SITUACIONES.map(s => `<button data-sit="${s.id}" aria-label="${esc(s.nombre)}: ${cuantas(s)} de ${s.frases.length} aprendidas">${bandera(s, cuantas(s) / s.frases.length)}</button>`).join('')}</div>
   <button class="btn" data-act="empezar">${hechos >= META ? 'Seguir practicando' : 'Empezar'}</button>
@@ -206,7 +207,7 @@ function eNatural(p) {
   return [`<p class="consigna">Errores típicos</p><p class="grande">¿Cuál suena mejor en inglés?</p><div class="ops">${p.ops.map((o, i) => `<button class="op" lang="en" data-op="${i}">${esc(o)}</button>`).join('')}</div>`, ''];
 }
 function eCharla(p) {
-  return [`<p class="consigna">${esc(p.c.titulo)}. ${p.i ? '' : esc(p.c.lugar)}</p><div class="globo" id="globo">El turista te está hablando…</div>${botonesAudio(p.t.t, true)}<button class="link" data-act="texto">Leer lo que dijo</button><p style="margin-top:14px;font-weight:700">¿Qué le contestás?</p><div class="ops" style="margin-top:10px">${p.ops.map((o, i) => `<button class="op" lang="en" data-op="${i}">${esc(o[0])}</button>`).join('')}</div>`, ''];
+  return [`<p class="consigna">${esc(p.c.titulo)}${/[?!]$/.test(p.c.titulo) ? "" : "."} ${p.i ? '' : esc(p.c.lugar)}</p><div class="globo" id="globo">El turista te está hablando…</div>${botonesAudio(p.t.t, true)}<button class="link" data-act="texto">Leer lo que dijo</button><p style="margin-top:14px;font-weight:700">¿Qué le contestás?</p><div class="ops" style="margin-top:10px">${p.ops.map((o, i) => `<button class="op" lang="en" data-op="${i}">${esc(o[0])}</button>`).join('')}</div>`, ''];
 }
 function devolver(ok, titulo, texto) {
   document.getElementById('pie').innerHTML = `<div class="dev${ok ? ' ok' : ''}"><b class="tit">${titulo}</b>${texto}</div>${SEGUIR}`;
@@ -244,7 +245,7 @@ function mostrarTexto(p) {
 }
 function final() {
   const { bien, total } = ses, rc = racha();
-  $app.innerHTML = `<div class="cuerpo" style="padding-top:12vh"><h1>Listo por ahora</h1><p style="margin-top:12px;font-size:19px">${total ? `Te salieron bien ${bien} de ${total}.` : ''} ${bien < total ? 'Lo que costó vuelve mañana.' : ''}</p><p class="suave" style="margin-top:8px">${rc > 1 ? `Llevás ${rc} días seguidos.` : 'Volvé mañana: diez minutos por día rinden más que una hora por semana.'}</p></div><div class="pie"><button class="btn" data-act="salir">Terminar</button></div>`;
+  $app.innerHTML = `<div class="cuerpo" style="padding-top:12vh"><h1>¡Dale, Bo! Listo por hoy</h1><p style="margin-top:12px;font-size:19px">${total ? `Te salieron bien ${bien} de ${total}.` : ''} ${bien < total ? 'Lo que costó vuelve mañana.' : ''}</p><p class="suave" style="margin-top:8px">${rc > 1 ? `Llevás ${rc} días seguidos.` : 'Volvé mañana: diez minutos por día rinden más que una hora por semana.'}</p></div><div class="pie"><button class="btn" data-act="salir">Terminar</button></div>`;
 }
 
 /* ---------- Eventos ---------- */
