@@ -100,13 +100,17 @@ function pintar() {
   $app.innerHTML = ({ hoy: pHoy, frases: pFrases, charlas: pCharlas, avance: pAvance })[pantalla]();
   window.scrollTo(0, 0);
 }
+// Cambia a la medianoche del teléfono; todos los días toca la siguiente de la lista.
+function fraseDelDia() { const d = new Date(), n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) - 20814; return FRASES_DIA[((n % FRASES_DIA.length) + FRASES_DIA.length) % FRASES_DIA.length]; }
 function pHoy() {
+  const fd = fraseDelDia();
   const v = vencidas().length, hechos = S.dias[dia()] || 0, rc = racha(), nuevo = !Object.keys(S.cartas).length;
   const titulo = nuevo ? 'Inglés para recibir turistas' : hechos >= META ? 'Hoy ya practicaste' : 'Tu práctica de hoy';
   const texto = nuevo ? 'Escuchás a turistas, armás la respuesta y la decís en voz alta. Son unos diez minutos por día.'
     : v ? (v === 1 ? 'Tenés 1 frase para repasar' : `Tenés ${v} frases para repasar`) + ' y algunas nuevas.' : 'Estás al día con el repaso. Hay frases nuevas y una charla.';
   const instalada = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-  return `<h1>${titulo}</h1><p class="suave" style="margin-top:8px">${texto}</p>
+  return `<section class="diaria" aria-label="Frase del día"><p class="rot">Frase del día</p><p class="fr" lang="en">${esc(fd[0])}</p><p class="tr">${esc(fd[1])}</p><div class="cl"><span>${esc(fd[2])}</span><button class="parl" data-decir="${esc(fd[0])}" data-tur="" aria-label="Escuchar la frase del día">${PARLANTE}</button></div></section>
+  <h1>${titulo}</h1><p class="suave" style="margin-top:8px">${texto}</p>
   <div class="soga">${SITUACIONES.map(s => `<button data-sit="${s.id}" aria-label="${esc(s.nombre)}: ${cuantas(s)} de ${s.frases.length} aprendidas">${bandera(s, cuantas(s) / s.frases.length)}</button>`).join('')}</div>
   <button class="btn" data-act="empezar">${hechos >= META ? 'Seguir practicando' : 'Empezar'}</button>
   <p class="suave chico" style="margin-top:16px">${rc > 1 ? `Llevás ${rc} días seguidos. ` : ''}Cada bandera es una situación con turistas y toma color a medida que la aprendés.</p>
