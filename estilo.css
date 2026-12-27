@@ -71,3 +71,4 @@ body::before{content:"";position:fixed;z-index:2;inset:0 0 auto;height:env(safe-
 @media (min-width:600px){.diaria{border-radius:0 0 18px 18px;overflow:hidden}}
 #aviso{position:fixed;z-index:3;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 12px);max-width:528px;margin:0 auto;padding:14px 16px;border-radius:14px;background:var(--noche);color:#fff;font-size:16px;font-weight:600;box-shadow:0 0 0 2px var(--oro)}
 #aviso{pointer-events:none}#nav:not([hidden])~#aviso{top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px)}
+.dev .audio{margin:14px 0 2px}

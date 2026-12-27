@@ -99,6 +99,8 @@ async function grabar(btn) {
   } catch (e) { btn.textContent = 'Sin micrófono'; btn.disabled = true; }
 }
 
+const botonesMic = () => navigator.mediaDevices && window.MediaRecorder ? '<div class="audio"><button data-act="grabar">Grabarme</button><button data-act="oirme" id="oirme" hidden>Oírme</button></div>' : '';
+
 /* ---------- Pantallas ---------- */
 let pantalla = 'hoy', detalle = null, busca = '';
 const SECCIONES = [['hoy', 'Hoy'], ['frases', 'Frases'], ['charlas', 'Charlas'], ['avance', 'Avance']];
@@ -188,7 +190,7 @@ function paso() {
 }
 const SEGUIR = '<button class="btn" data-act="seguir">Seguir</button>';
 function eNueva({ f }) {
-  return [`<p class="consigna">${esc(f.sit.nombre)}. ${f.quien === 't' ? 'Esto te lo va a decir el turista:' : 'Esto lo decís vos:'}</p><p class="grande" lang="en">${esc(f.en)}</p><p style="margin-top:10px;font-size:19px">${esc(f.es)}</p>${botonesAudio(f.en, f.quien === 't')}<p class="suave">${f.quien === 't' ? 'Escuchala un par de veces hasta reconocerla.' : 'Repetila en voz alta un par de veces.'}</p>`, SEGUIR];
+  return [`<p class="consigna">${esc(f.sit.nombre)}. ${f.quien === 't' ? 'Esto te lo va a decir el turista:' : 'Esto lo decís vos:'}</p><p class="grande" lang="en">${esc(f.en)}</p><p style="margin-top:10px;font-size:19px">${esc(f.es)}</p>${botonesAudio(f.en, f.quien === 't')}<p class="suave">${f.quien === 't' ? 'Escuchala un par de veces hasta reconocerla.' : 'Repetila en voz alta. Si querés, grabate y compará.'}</p>${f.quien === 't' ? '' : botonesMic()}`, SEGUIR];
 }
 function eOir(p) {
   const f = p.f, otras = mezclar(FRASES.filter(x => x.sit === f.sit && x !== f)).slice(0, 2);
@@ -207,8 +209,7 @@ function pintarFichas(p) {
   const v = document.getElementById('ver'); if (v) v.disabled = p.puestas.length !== p.fichas.length;
 }
 function eHablar({ f }) {
-  const mic = navigator.mediaDevices && window.MediaRecorder;
-  return [`<p class="consigna">${esc(f.sit.nombre)}. Decilo en inglés, en voz alta:</p><p class="grande">${esc(f.es)}</p>${mic ? '<div class="audio"><button data-act="grabar">Grabarme</button><button data-act="oirme" id="oirme" hidden>Oírme</button></div>' : ''}<div id="sol"></div>`, '<button class="btn" data-act="revelar">Ver cómo se dice</button>'];
+  return [`<p class="consigna">${esc(f.sit.nombre)}. Decilo en inglés, en voz alta:</p><p class="grande">${esc(f.es)}</p>${botonesMic()}<div id="sol"></div>`, '<button class="btn" data-act="revelar">Ver cómo se dice</button>'];
 }
 function eNatural(p) {
   const n = NATURAL[p.n]; p.ops = mezclar([n[0], n[1]]);
@@ -280,7 +281,7 @@ document.addEventListener('click', e => {
       if (p.hecho) return; p.hecho = true;
       const ok = p.puestas.map(i => p.fichas[i].w).join(' ') === p.f.en;
       calificar(p, ok ? 2 : 0); decir(p.f.en);
-      return devolver(ok, ok ? 'Bien. Ahora decila en voz alta' : 'Casi. Se dice así', `<b lang="en">${esc(p.f.en)}</b>`);
+      return devolver(ok, ok ? 'Bien. Ahora decila en voz alta' : 'Casi. Se dice así', `<b lang="en">${esc(p.f.en)}</b>${botonesMic()}`);
     }
     case 'revelar':
       document.getElementById('sol').innerHTML = `<p class="grande" lang="en" style="margin-top:22px;color:var(--azul)">${esc(p.f.en)}</p>${botonesAudio(p.f.en)}`;
