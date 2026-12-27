@@ -57,12 +57,20 @@ function voz(texto, turista) {
   let h = 0; for (const c of texto) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return v[h % v.length];
 }
+// La primera vez que suena algo en cada apertura, recuerda el modo silencio del iPhone.
+let avisado = false;
+function avisar(t) {
+  const a = document.createElement('div');
+  a.id = 'aviso'; a.setAttribute('role', 'status'); a.textContent = t;
+  document.body.appendChild(a); setTimeout(() => a.remove(), 6000);
+}
 function decir(texto, turista, lento) {
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto), v = voz(texto, turista);
   if (v) u.voice = v; u.lang = v ? v.lang : 'en-US'; u.rate = lento ? .6 : .95;
   speechSynthesis.speak(u);
+  if (!avisado) { avisado = true; avisar('Si no escuchás, sacá el modo silencio y subí el volumen.'); }
 }
 const callar = () => window.speechSynthesis && speechSynthesis.cancel();
 const botonesAudio = (t, tur) => `<div class="audio"><button data-decir="${esc(t)}" data-tur="${tur ? 1 : ''}">Escuchar</button><button data-decir="${esc(t)}" data-tur="${tur ? 1 : ''}" data-lento="1">Más lento</button></div>`;
