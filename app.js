@@ -44,7 +44,38 @@ const BANDERAS = {
 const cuantas = s => FRASES.filter(f => f.sit === s && sabe(f.id)).length;
 const bandera = (s, parte = 1) => `<span class="ban"><svg viewBox="0 0 60 60" aria-hidden="true">${BANDERAS[s.bandera]}</svg><span class="velo" style="height:${Math.round((1 - parte) * 100)}%"></span></span>`;
 
-/* ---------- Voz ---------- */
+/* ---------- Voces grabadas ----------
+   Suenan aunque el iPhone esté en modo silencio (la voz automática no).
+   Un solo archivo, que se baja una vez y queda guardado para usar sin señal. */
+const VOCES = 'voces-1.bin';
+let grabadas = null, bajando = null;
+function cargarVoces() {
+  if (grabadas || bajando) return;
+  bajando = (async () => {
+    const c = window.caches ? await caches.open('muelle-voces').catch(() => null) : null;
+    let res = c && await c.match(VOCES);
+    if (!res) {
+      res = await fetch(VOCES); if (!res.ok) throw new Error(res.status);
+      if (c) { await c.put(VOCES, res.clone()).catch(() => {}); for (const k of await c.keys()) if (!k.url.endsWith(VOCES)) c.delete(k); }
+    }
+    const b = await res.arrayBuffer(), n = new DataView(b).getUint32(0, true);
+    grabadas = { b, base: 4 + n, idx: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) };
+  })().catch(() => {}).finally(() => { bajando = null; });
+}
+cargarVoces(); window.addEventListener('online', cargarVoces);
+const rep = new Audio(); let repUrl = null;
+function tocar(texto, turista, lento) {
+  const p = grabadas && (grabadas.idx[(turista ? 't' : 'm') + texto] || grabadas.idx[(turista ? 'm' : 't') + texto]);
+  if (!p) return false;
+  if (repUrl) URL.revokeObjectURL(repUrl);
+  repUrl = URL.createObjectURL(new Blob([new Uint8Array(grabadas.b, grabadas.base + p[0], p[1])], { type: 'audio/mpeg' }));
+  rep.src = repUrl; rep.preservesPitch = true;
+  rep.defaultPlaybackRate = rep.playbackRate = lento ? .7 : 1;
+  rep.play().catch(e => { if (e.name === 'NotSupportedError') decirAuto(texto, turista, lento); });
+  return true;
+}
+
+/* ---------- Voz automática (de respaldo, mientras bajan las grabadas) ---------- */
 let voces = [];
 const leerVoces = () => { if (window.speechSynthesis) voces = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang)); };
 leerVoces(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = leerVoces;
@@ -65,14 +96,18 @@ function avisar(t) {
   document.body.appendChild(a); setTimeout(() => a.remove(), 6000);
 }
 function decir(texto, turista, lento) {
+  callar();
+  if (!tocar(texto, turista, lento)) { cargarVoces(); decirAuto(texto, turista, lento); }
+}
+function decirAuto(texto, turista, lento) {
   if (!window.speechSynthesis) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(texto), v = voz(texto, turista);
   if (v) u.voice = v; u.lang = v ? v.lang : 'en-US'; u.rate = lento ? .6 : .95;
   speechSynthesis.speak(u);
-  if (!avisado) { avisado = true; avisar('Si no escuchás, sacá el modo silencio y subí el volumen.'); }
+  if (!avisado) { avisado = true; avisar('Todavía se están bajando las voces. Si no escuchás, sacá el modo silencio por ahora.'); }
 }
-const callar = () => window.speechSynthesis && speechSynthesis.cancel();
+const callar = () => { rep.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); };
 const botonesAudio = (t, tur) => `<div class="audio"><button data-decir="${esc(t)}" data-tur="${tur ? 1 : ''}">Escuchar</button><button data-decir="${esc(t)}" data-tur="${tur ? 1 : ''}" data-lento="1">Más lento</button></div>`;
 
 /* ---------- Grabarse ---------- */
@@ -152,7 +187,8 @@ function pAvance() {
   <h2>Errores típicos</h2><ul class="lista">${NATURAL.map(n => `<li style="padding:14px 0"><b lang="en">${esc(n[1])}</b><br><span class="suave">En vez de <s lang="en">${esc(n[0])}</s></span><br><span class="chico">${esc(n[2])}</span></li>`).join('')}</ul>
   <h2>Copia de seguridad</h2><p class="suave">El avance se guarda solo en este teléfono. Si cambiás de celular, copiá este código y pegalo en el nuevo.</p>
   <textarea id="cod" rows="2" aria-label="Código de tu avance" placeholder="Pegá acá tu código" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
-  <div style="display:grid;gap:10px;margin-top:10px"><button class="btn claro" data-act="copiar">Copiar mi código</button><button class="btn claro" data-act="restaurar">Recuperar desde el código</button></div><p id="codmsg" class="chico" role="status" style="margin-top:10px"></p>`;
+  <div style="display:grid;gap:10px;margin-top:10px"><button class="btn claro" data-act="copiar">Copiar mi código</button><button class="btn claro" data-act="restaurar">Recuperar desde el código</button></div><p id="codmsg" class="chico" role="status" style="margin-top:10px"></p>
+  <h2>Voces</h2><p class="suave chico">Generadas con Piper a partir de LJ Speech (dominio público) y de CSTR VCTK Corpus, Universidad de Edimburgo (<a href="https://creativecommons.org/licenses/by/4.0/deed.es" style="color:inherit">CC BY 4.0</a>).</p>`;
 }
 
 /* ---------- Sesión ---------- */
@@ -276,7 +312,7 @@ document.addEventListener('click', e => {
     case 'seguir': ses.i++; paso(); return;
     case 'texto': return mostrarTexto(p);
     case 'grabar': return grabar(b);
-    case 'oirme': if (recUrl) new Audio(recUrl).play(); return;
+    case 'oirme': if (recUrl) { callar(); new Audio(recUrl).play(); } return;
     case 'corregir': {
       if (p.hecho) return; p.hecho = true;
       const ok = p.puestas.map(i => p.fichas[i].w).join(' ') === p.f.en;
