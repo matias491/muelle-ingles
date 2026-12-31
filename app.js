@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- Guardado ---------- */
 const CLAVE = 'muelle1';
-const vacio = () => ({ cartas: {}, dias: {}, charlas: {}, tip: 0 });
+const vacio = () => ({ cartas: {}, dias: {}, charlas: {}, tip: 0, propias: [] });
 let S = vacio();
 try { S = Object.assign(vacio(), JSON.parse(localStorage.getItem(CLAVE) || '{}')); } catch (e) {}
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(S)); } catch (e) {} };
@@ -10,6 +10,23 @@ const META = 5; // ejercicios para que el día cuente
 
 const FRASES = SITUACIONES.flatMap(s => s.frases.map((f, i) => ({ id: s.id + i, sit: s, quien: f[0], en: f[1], es: f[2] })));
 const porId = Object.fromEntries(FRASES.map(f => [f.id, f]));
+// Frases que salieron de las correcciones de Conversar: se repasan como las demás.
+const MIA = { id: 'mia', nombre: 'De tus conversaciones' }, MIAS = new Map();
+const TOTAL = FRASES.length;
+function sumarPropias() {
+  FRASES.length = TOTAL;
+  if (!Array.isArray(S.propias)) S.propias = [];
+  S.propias.forEach(p => { const f = { id: p.id, sit: MIA, quien: 'y', en: p.en, es: p.es }; FRASES.push(f); porId[f.id] = f; if (!S.cartas[f.id]) S.cartas[f.id] = { n: 0, v: p.v }; });
+}
+function guardarPropia(c) {
+  const en = c.mejor.trim(); if (!en || !c.mejor_es || en.split(/\s+/).length > 14 || FRASES.some(f => limpio(f.en) === limpio(en))) return false;
+  const id = 'mia' + Date.now().toString(36) + S.propias.length;
+  S.propias.push({ id, en: en.replace(/\s+/g, ' '), es: c.mejor_es, v: dia(1) });
+  while (S.propias.length > 80) { const v = S.propias.shift(); delete S.cartas[v.id]; }
+  sumarPropias(); guardar(); return true;
+}
+sumarPropias();
+(async () => { try { const k = await caches.open('muelle-mias'); for (const q of await k.keys()) MIAS.set(decodeURIComponent(q.url.split('mia/')[1]), await (await k.match(q)).blob()); } catch (e) {} })();
 const PASOS = [1, 1, 3, 7, 14, 30]; // días hasta volver a verla, según cuánto la sabe
 const SABIDA = 3;
 const sabe = id => (S.cartas[id] || { n: 0 }).n >= SABIDA;
@@ -64,14 +81,18 @@ function cargarVoces() {
 }
 cargarVoces(); window.addEventListener('online', cargarVoces);
 const rep = new Audio(); let repUrl = null;
-function tocar(texto, turista, lento) {
-  const p = grabadas && (grabadas.idx[(turista ? 't' : 'm') + texto] || grabadas.idx[(turista ? 'm' : 't') + texto]);
-  if (!p) return false;
+function tocarBlob(blob, lento, siFalla) {
   if (repUrl) URL.revokeObjectURL(repUrl);
-  repUrl = URL.createObjectURL(new Blob([new Uint8Array(grabadas.b, grabadas.base + p[0], p[1])], { type: 'audio/mpeg' }));
+  repUrl = URL.createObjectURL(blob);
   rep.src = repUrl; rep.preservesPitch = true;
   rep.defaultPlaybackRate = rep.playbackRate = lento ? .7 : 1;
-  rep.play().catch(e => { if (e.name === 'NotSupportedError') decirAuto(texto, turista, lento); });
+  rep.play().catch(e => { if (siFalla && e.name === 'NotSupportedError') siFalla(); });
+}
+function tocar(texto, turista, lento) {
+  if (MIAS.has(texto)) { tocarBlob(MIAS.get(texto), lento); return true; }
+  const p = grabadas && (grabadas.idx[(turista ? 't' : 'm') + texto] || grabadas.idx[(turista ? 'm' : 't') + texto]);
+  if (!p) return false;
+  tocarBlob(new Blob([new Uint8Array(grabadas.b, grabadas.base + p[0], p[1])], { type: 'audio/mpeg' }), lento, () => decirAuto(texto, turista, lento));
   return true;
 }
 
@@ -166,7 +187,7 @@ const filaFrase = f => `<li><div class="fila"><div class="txt"><b lang="en">${es
 const limpio = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
 function resultados() {
   const q = limpio(busca).split(/\s+/).filter(Boolean);
-  if (!q.length) return `<ul class="lista" style="margin-top:20px">${SITUACIONES.map(s => `<li><button class="fila" data-sit="${s.id}">${bandera(s)}<span class="txt"><b>${esc(s.nombre)}</b></span><span class="der">${cuantas(s)} de ${s.frases.length}</span></button></li>`).join('')}</ul>`;
+  if (!q.length) return `<ul class="lista" style="margin-top:20px">${SITUACIONES.map(s => `<li><button class="fila" data-sit="${s.id}">${bandera(s)}<span class="txt"><b>${esc(s.nombre)}</b></span><span class="der">${cuantas(s)} de ${s.frases.length}</span></button></li>`).join('')}</ul>${S.propias.length ? `<h2>De tus conversaciones</h2><ul class="lista">${FRASES.filter(f => f.sit === MIA).reverse().map(filaFrase).join('')}</ul>` : ''}`;
   const l = FRASES.filter(f => { const t = limpio(f.en + ' ' + f.es + ' ' + f.sit.nombre); return q.every(p => t.includes(p)); });
   return l.length ? `<ul class="lista" style="margin-top:20px">${l.map(filaFrase).join('')}</ul>` : '<p class="suave" style="margin-top:20px">No hay frases con eso. Probá con una sola palabra, como “barco” o “cuenta”.</p>';
 }
@@ -178,11 +199,11 @@ function pFrases() {
   return `<h1>Frases</h1><p class="suave" style="margin-top:8px">¿Tenés un turista adelante? Buscá en español o en inglés y hacé sonar la frase.</p><input type="search" id="busca" placeholder="Buscar: vuelto, barco, cuenta…" aria-label="Buscar frases" value="${esc(busca)}" autocomplete="off"><div id="res">${resultados()}</div>`;
 }
 function pCharlas() {
-  return `<h1>Charlas</h1><p class="suave" style="margin-top:8px">El turista habla y vos elegís qué contestar. Primero escuchá; el texto pedilo solo si hace falta.</p><ul class="lista" style="margin-top:24px">${CHARLAS.map(c => `<li><button class="fila" data-charla="${c.id}"><span class="txt"><b>${esc(c.titulo)}</b><span class="suave chico">${esc(c.lugar)}</span></span><span class="der">${S.charlas[c.id] === undefined ? 'Nueva' : `${S.charlas[c.id]} de ${c.turnos.length}`}</span></button></li>`).join('')}</ul>`;
+  return `<h1>Charlas</h1>${listaEscenas()}${SERVIDOR ? '<h2>Charlas guiadas</h2>' : ''}<p class="suave" style="margin-top:8px">El turista habla y vos elegís qué contestar. Primero escuchá; el texto pedilo solo si hace falta.</p><ul class="lista" style="margin-top:24px">${CHARLAS.map(c => `<li><button class="fila" data-charla="${c.id}"><span class="txt"><b>${esc(c.titulo)}</b><span class="suave chico">${esc(c.lugar)}</span></span><span class="der">${S.charlas[c.id] === undefined ? 'Nueva' : `${S.charlas[c.id]} de ${c.turnos.length}`}</span></button></li>`).join('')}</ul>`;
 }
 function pAvance() {
   const sem = [-6, -5, -4, -3, -2, -1, 0].map(i => { const d = new Date(); d.setDate(d.getDate() + i); const si = (S.dias[dia(i)] || 0) >= META; return `<div aria-label="${dia(i)}: ${si ? 'practicaste' : 'sin práctica'}"><i class="${si ? 'si' : ''}"></i>${'DLMMJVS'[d.getDay()]}</div>`; }).join('');
-  return `<h1>Tu avance</h1><div class="datos"><div><b>${racha()}</b><span class="suave chico">${racha() === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${FRASES.filter(f => sabe(f.id)).length}</b><span class="suave chico">aprendidas de ${FRASES.length}</span></div><div><b>${Object.keys(S.charlas).length}</b><span class="suave chico">charlas de ${CHARLAS.length}</span></div></div>
+  return `<h1>Tu avance</h1><div class="datos"><div><b>${racha()}</b><span class="suave chico">${racha() === 1 ? 'día seguido' : 'días seguidos'}</span></div><div><b>${FRASES.filter(f => f.sit !== MIA && sabe(f.id)).length}</b><span class="suave chico">aprendidas de ${TOTAL}</span></div><div><b>${Object.keys(S.charlas).length}</b><span class="suave chico">charlas de ${CHARLAS.length}</span></div></div>
   <h2>Últimos siete días</h2><div class="semana">${sem}</div>
   <h2>Errores típicos</h2><ul class="lista">${NATURAL.map(n => `<li style="padding:14px 0"><b lang="en">${esc(n[1])}</b><br><span class="suave">En vez de <s lang="en">${esc(n[0])}</s></span><br><span class="chico">${esc(n[2])}</span></li>`).join('')}</ul>
   <h2>Copia de seguridad</h2><p class="suave">El avance se guarda solo en este teléfono. Si cambiás de celular, copiá este código y pegalo en el nuevo.</p>
@@ -326,17 +347,17 @@ document.addEventListener('click', e => {
       return;
     case 'copiar': {
       const t = document.getElementById('cod'), m = document.getElementById('codmsg');
-      t.value = btoa(JSON.stringify(S)); t.select();
+      t.value = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); t.select();
       const bien = () => m.textContent = 'Código copiado. Mandátelo por WhatsApp o guardalo en Notas.', mal = () => m.textContent = 'Copiá a mano el código del recuadro.';
       return navigator.clipboard ? navigator.clipboard.writeText(t.value).then(bien, mal) : mal();
     }
     case 'restaurar': {
       const m = document.getElementById('codmsg');
       try {
-        const n = JSON.parse(atob(document.getElementById('cod').value.trim()));
+        const n = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('cod').value.trim()))));
         if (!n || typeof n.cartas !== 'object' || typeof n.dias !== 'object') throw 0;
         if (!confirm('Esto reemplaza el avance de este teléfono. ¿Seguimos?')) return;
-        S = Object.assign(vacio(), n); guardar(); pintar();
+        S = Object.assign(vacio(), n); sumarPropias(); guardar(); pintar();
       } catch (x) { m.textContent = 'Ese código no sirve. Fijate de pegarlo completo.'; }
       return;
     }

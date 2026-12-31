@@ -1,6 +1,6 @@
 // Red primero (así las mejoras llegan solas); sin señal, usa la copia guardada.
-const CACHE = 'muelle-v6';
-const ARCHIVOS = ['./', 'index.html', 'estilo.css', 'datos.js', 'frases-dia.js', 'app.js', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
+const CACHE = 'muelle-v7';
+const ARCHIVOS = ['./', 'index.html', 'estilo.css', 'datos.js', 'frases-dia.js', 'app.js', 'conversar.js', 'manifest.webmanifest', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('muelle-v') && k !== 'muelle-voces' && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
