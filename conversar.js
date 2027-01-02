@@ -1,7 +1,9 @@
 'use strict';
 /* ---------- Conversar: charla hablada con un turista hecho con IA ----------
    La clave de la IA vive en el servidor, nunca acá. Sin SERVIDOR, la sección no se muestra. */
-const SERVIDOR = location.hostname === 'localhost' ? 'http://localhost:8771' : '';
+/* Mientras se prueba, la sección aparece solo entrando con ?probar al final del link. */
+const SERVIDOR = location.hostname === 'localhost' ? 'http://localhost:8771'
+  : /[?&]probar\b/.test(location.search) ? 'https://muelle-servidor-production.up.railway.app' : '';
 const ESCENAS = [
   ['libre', 'Charla libre', 'Megan quiere charlar de lo que sea'],
   ['llegada', 'Recién bajan del barco', 'Tom no sabe por dónde empezar'],
